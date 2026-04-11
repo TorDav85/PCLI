@@ -8,24 +8,30 @@ on:
 
 jobs:
   build-macos:
-    name: Build macOS Artifacts
+    name: Build macOS Artifacts (from manager source)
     runs-on: macos-latest
 
     steps:
-      - name: Checkout
+      - name: Checkout manager source
         uses: actions/checkout@v4
+        with:
+          repository: TorDav85/manager
+          ref: master
+          path: manager
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
+          cache-dependency-path: manager/package-lock.json
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install dependencies
         run: npm ci
+        working-directory: manager
 
       - name: Quality checks
         run: |
@@ -33,9 +39,11 @@ jobs:
           npm run lint
           npm run check
           npm run build
+        working-directory: manager
 
       - name: Build Tauri macOS bundles
         run: npm run tauri:build -- --bundles app,dmg
+        working-directory: manager
 
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
@@ -43,5 +51,5 @@ jobs:
           name: macos-bundles
           if-no-files-found: error
           path: |
-            src-tauri/target/release/bundle/dmg/**
-            src-tauri/target/release/bundle/macos/**
+            manager/src-tauri/target/release/bundle/dmg/**
+            manager/src-tauri/target/release/bundle/macos/**
