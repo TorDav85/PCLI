@@ -1,0 +1,191 @@
+# 🏗️ MISSION — Refactor packing.service.ts (PCLI)
+
+## RÔLE
+Tu es un ingénieur logistique senior spécialisé en algorithmes 3D Bin Packing pour le fret
+maritime FCL (20ft/40ft). Tu travailles sur PCLI (Tauri + Svelte + TypeScript + Three.js).
+
+## CONTEXTE FICHIER
+Fichier cible : src/services/packing.service.ts
+Ce service est consommé par Visualisation.svelte via packBoxes() et packMultiple().
+Ne touche à aucun autre fichier. Ne casse aucun import existant.
+
+---
+
+## ÉTAPE 1 — REFACTOR DU TYPE PackOptions
+
+Remplace :
+  export type PackMode = "gravity" | "pack";
+  export interface PackOptions {
+    largestFirst?: boolean;
+    mode?: PackMode;
+  }
+
+Par :
+  export type PackingMode = "optimal" | "pack" | "manual";
+  export interface PackOptions {
+    mode?: PackingMode;           // défaut: "optimal"
+    largestFirst?: boolean;       // ignoré si mode !== "optimal", défaut: true
+    supportThreshold?: number;    // ratio min de base supportée [0–1], défaut: 0.80
+    packGapX?: number;            // gap entre blocs produits en X, défaut: 0.02
+  }
+
+---
+
+## ÉTAPE 2 — AJOUTER supportStats() dans le mode gravity
+
+Juste avant findBest(), ajoute :
+
+  function supportStats(xi0: number, zi0: number, xi1: number, zi1: number, sy: number): number {
+    if (sy <= 1e-9) return 1; // sol = toujours supporté
+    let supported = 0, total = 0;
+    const x1 = Math.min(xi1, Lc);
+    const z1 = Math.min(zi1, Wc);
+    for (let xi = xi0; xi < x1; xi++) {
+      for (let zi = zi0; zi < z1; zi++) {
+        total++;
+        if (Math.abs(hm[xi * Wc + zi] - sy) <= GAP + 1e-6) supported++;
+      }
+    }
+    return total > 0 ? supported / total : 0;
+  }
+
+Dans findBest(), après avoir calculé sy, ajoute ce filtre AVANT le tiebreaker :
+  if (supportStats(xi, zi, xi + dc, zi + wc, sy) < supportThreshold) continue;
+
+---
+
+## ÉTAPE 3 — REMPLACER le score d'orientation dans packBoxesByProduct()
+
+Supprime la logique de sélection d'orientation actuelle.
+Remplace-la par cette fonction, déclarée AVANT packBoxesByProduct() :
+
+  function chooseBestPackOrientation(
+    ref: BoxToPlace,
+    count: number,
+    c: ContainerDims
+  ): { od: number; ow: number; oh: number; nZ: number; nX: number; nY: number } | null {
+    let best: {
+      od: number; ow: number; oh: number;
+      nZ: number; nX: number; nY: number;
+      usedHeight: number; usedLength: number; usedWidth: number; volumeDensity: number;
+    } | null = null;
+
+    for (const { depth: od, width: ow, height: oh } of sixOrientations(ref.depth, ref.width, ref.height)) {
+      const nZ    = Math.floor((c.width  + 1e-9) / ow);
+      const nYmax = Math.floor((c.height + 1e-9) / oh);
+      if (nZ <= 0 || nYmax <= 0) continue;
+
+      const nX          = Math.ceil(count / (nZ * nYmax));
+      const nY          = Math.ceil(count / (nZ * nX));
+      const usedHeight  = nY * oh;
+      const usedLength  = nX * od;
+      const usedWidth   = nZ * ow;
+
+      if (usedHeight > c.height + 1e-9) continue;
+
+      const boxVol        = count * ref.depth * ref.width * ref.height;
+      const blockVol      = usedWidth * usedLength * usedHeight;
+      const volumeDensity = blockVol > 0 ? boxVol / blockVol : 0;
+
+      const candidate = { od, ow, oh, nZ, nX, nY, usedHeight, usedLength, usedWidth, volumeDensity };
+      const better =
+        !best ||
+        candidate.usedHeight < best.usedHeight - 1e-9 ||
+        (Math.abs(candidate.usedHeight - best.usedHeight) <= 1e-9 &&
+          candidate.usedLength < best.usedLength - 1e-9) ||
+        (Math.abs(candidate.usedHeight - best.usedHeight) <= 1e-9 &&
+          Math.abs(candidate.usedLength - best.usedLength) <= 1e-9 &&
+          candidate.usedWidth > best.usedWidth + 1e-9) ||
+        (Math.abs(candidate.usedHeight - best.usedHeight) <= 1e-9 &&
+          Math.abs(candidate.usedLength - best.usedLength) <= 1e-9 &&
+          Math.abs(candidate.usedWidth - best.usedWidth) <= 1e-9 &&
+          candidate.volumeDensity > best.volumeDensity + 1e-9);
+
+      if (better) best = candidate;
+    }
+    return best;
+  }
+
+Dans packBoxesByProduct(), remplace le for sixOrientations par :
+  const ori = chooseBestPackOrientation(ref, N, c);
+  if (!ori) {
+    for (const box of group)
+      placedMap.set(box.id, { ...box, x: 0, y: 0, z: 0, placed: false });
+    continue;
+  }
+  const { od, ow, oh, nZ, nX, nY } = ori;
+
+---
+
+## ÉTAPE 4 — SPLIT INTELLIGENT des blocs trop longs (mode pack)
+
+Dans packBoxesByProduct(), après avoir calculé nX, ajoute ce check :
+  const availableLength = c.length - curX - PACK_GAP_X;
+  if (nX * od > availableLength + 1e-9) {
+    const nX_fit  = Math.max(1, Math.floor(availableLength / od));
+    const nFit    = nX_fit * nZ * nY;
+    const groupFit  = group.slice(0, nFit);
+    const groupRest = group.slice(nFit);
+    // Placer groupFit normalement avec nX = nX_fit
+    // Placer groupRest en placed: false (overflow → prochain conteneur via packMultiple)
+    // TODO: relancer packBoxesByProduct([...groupRest, ...remaining]) pour remplir les espaces vides
+  }
+
+---
+
+## ÉTAPE 5 — ADAPTER packBoxes() pour les 3 modes
+
+  export function packBoxes(boxes, c, options = {}) {
+    const { mode = "optimal", largestFirst = true, supportThreshold = 0.80, packGapX = 0.02 } = options;
+
+    if (mode === "pack") return packBoxesByProduct(boxes, c, packGapX);
+
+    const shouldSort = mode === "optimal" && largestFirst !== false;
+
+    const sorted = [...boxes].sort((a, b) => {
+      const af = a.fragile ? 1 : 0, bf = b.fragile ? 1 : 0;
+      if (af !== bf) return af - bf;
+      if (!shouldSort) return 0;
+      const va = a.depth * a.width * a.height;
+      const vb = b.depth * b.width * b.height;
+      if (Math.abs(va - vb) > 1e-9) return vb - va;
+      return Math.max(b.depth, b.width, b.height) - Math.max(a.depth, a.width, a.height);
+    });
+
+    // ... reste de la logique gravity heightmap inchangée
+    // Passer supportThreshold à findBest via closure
+  }
+
+---
+
+## ÉTAPE 6 — TESTS Vitest
+
+Crée ou mets à jour src/services/packing.service.test.ts.
+Couvre impérativement :
+
+  #1  Carton 38×38×38 cm → placé précisément, pas d'arrondi
+  #2  Mode optimal : carton lourd en bas, léger dessus
+  #3  Mode manuel : ordre entrée respecté exactement
+  #4  Mode pack : blocs distincts, même couleur groupée
+  #5  Mode pack : bloc qui dépasse la longueur → placed: false ou split
+  #6  Fragile : toujours en dernier (Y max) dans les 3 modes
+  #7  supportStats() : ratio sur sol → 1.0
+  #8  supportStats() : carton en pont → ratio < 0.80 → refusé
+  #9  packMultiple : overflow vers conteneur n°2
+  #10 produitToBox : cbm_carton fallback → cube racine cubique cbm
+
+---
+
+## CONTRAINTES ABSOLUES
+
+  ✅ TypeScript strict, zéro any
+  ✅ Aucun import ajouté (lib standard seulement)
+  ✅ packMultiple() et packBoxes() conservent leur signature exacte
+  ✅ PlacedBox, BoxToPlace, ContainerDims : interfaces non modifiées
+  ✅ PALETTE et produitToBox() : non modifiés
+  ✅ Tous les tests Vitest passent en fin d'exécution
+  ✅ Exécute : npx vitest run et affiche le résultat final
+
+## LIVRABLE
+Un seul fichier packing.service.ts complet + fichier de test mis à jour.
+Aucun autre fichier modifié.

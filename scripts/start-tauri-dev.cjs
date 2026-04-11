@@ -1,0 +1,14 @@
+const cp = require('child_process');  
+const fs = require('fs');  
+const path = require('path');  
+const cwd = process.cwd();  
+const logPath = path.join(cwd, 'tauri-dev.log');  
+const out = fs.openSync(logPath, 'a');  
+const err = fs.openSync(logPath, 'a');  
+const env = Object.assign({}, process.env);  
+env.PATH = 'C:\\Users\\aurelien\\.cargo\\bin;' + (process.env.PATH || '');  
+const child = cp.spawn('npm.cmd', ['run', 'tauri:dev'], { cwd: cwd, env: env, detached: true, stdio: ['ignore', out, err], windowsHide: true });  
+child.on('error', (e) => { fs.appendFileSync(logPath, '\nSPAWN_ERROR: ' + e.message + '\n'); });  
+child.unref();  
+console.log('STARTED_PID=' + child.pid);  
+console.log('LOG=' + logPath); 

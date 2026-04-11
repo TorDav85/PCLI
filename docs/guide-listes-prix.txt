@@ -1,0 +1,156 @@
+========================================
+PCLI — Guide : Listes de prix
+========================================
+
+PRÉSENTATION GÉNÉRALE
+─────────────────────
+La page "Listes de prix" est le cœur de l'application. Elle permet de gérer
+des catalogues produits avec prix d'achat, CBM, poids et marge, puis d'exporter
+ces informations vers vos clients ou fournisseurs.
+
+
+BARRE LATÉRALE GAUCHE
+─────────────────────
+La sidebar liste toutes vos listes de prix.
+- Cliquez sur une liste pour l'afficher.
+- Chaque liste affiche son nombre de produits et les clients liés (icône).
+- Clic droit (ou bouton "···") sur une liste : Renommer / Dupliquer / Supprimer.
+- Bouton "+" en haut de la sidebar pour créer une nouvelle liste.
+
+
+BARRE D'ACTIONS (en haut à droite)
+───────────────────────────────────
+• Fret         → Affiche/masque le panneau Fret maritime (calcul coût transport).
+• Importer .xlsx → Importe des produits depuis un fichier Excel fournisseur.
+• Nouvelle liste → Crée une liste vierge (choix du nom, devise et marge globale).
+
+
+BARRE DE CONFIGURATION (liste sélectionnée)
+────────────────────────────────────────────
+Une fois une liste sélectionnée, une barre de paramétrage apparaît :
+
+• Titre         → Cliquez dessus pour renommer la liste (Entrée ou clic ailleurs).
+
+• Devise        → Devise principale de la liste : CNY, USD ou EUR.
+                  Sert à l'affichage du récapitulatif prix en bas.
+
+• Marge %       → Marge globale appliquée à tous les produits sans marge individuelle.
+                  Modifiable directement dans le champ.
+
+• Bouton "marges" (avec icône Réinitialiser)
+                → Apparaît seulement si certains produits ont une marge individuelle.
+                  Cliquez pour réinitialiser toutes les marges produits → marge globale.
+
+• Client (bouton "client" ou nom du client)
+                → Associe la liste à un ou plusieurs clients. Voir section ci-dessous.
+
+• Bouton Undo (↩ + chiffre)
+                → Annule la dernière action (ajout/modif/suppression de produit).
+                  Raccourci clavier : Ctrl+Z. Le chiffre indique le nombre d'actions annulables.
+
+• Bouton "Exporter ▾"
+                → Ouvre un menu déroulant avec 3 options d'export. Voir section Export.
+
+
+LIAISON AVEC UN CLIENT
+──────────────────────
+Le bouton "client" (ou le nom du client si déjà lié) ouvre un menu déroulant :
+
+1. CLIENTS LIÉS (section "Lié(s)")
+   - Chaque client associé apparaît avec un point de couleur indiquant le statut projet :
+       Bleu   = En cours
+       Ambre  = Envoyé
+       Vert   = Accepté
+       Gris   = Annulé
+   - Icône "→" (Send) : visible sur les projets "En cours" → cliquez pour marquer "Envoyé".
+   - Icône "-" (UserMinus) : délier le client de cette liste (supprime le projet lié).
+
+2. RECHERCHE
+   - Tapez le nom ou la référence d'un client existant pour le retrouver rapidement.
+
+3. LISTE DES CLIENTS
+   - Cliquez sur un client pour le lier à la liste (crée automatiquement un projet "En cours").
+   - Les clients déjà liés sont grisés avec une coche "✓".
+
+4. CRÉER UN NOUVEAU CLIENT
+   - Si aucun résultat ou liste vide → bouton "Créer <nom recherché>" en évidence.
+   - Si des clients existent → lien "+ Créer un nouveau client" en bas de liste.
+   - Le formulaire inline s'ouvre : saisissez le Nom (obligatoire) et le Pays (optionnel).
+   - "Créer et lier" : crée le client ET le lie immédiatement à la liste.
+   - Touche Entrée = valider | Échap ou "✕" = annuler.
+
+
+TABLEAU DES PRODUITS
+─────────────────────
+Le tableau principal liste tous les produits de la liste sélectionnée.
+Toutes les cellules sont éditables en cliquant dessus (édition inline).
+
+Colonnes disponibles (selon le template) :
+  Réf · Description · Devise · PA/pcs · Marge % · CBM/ctn · Poids kg ·
+  Dim L/l/H (cm) · Forme · Qté/ctn · Qté unités/ctn · MOQ · Code HS · Fragile · Notes
+
+• Filtres et tri : cliquez sur les en-têtes de colonne.
+• Ajouter un produit : bouton "+" en bas du tableau ou touche Tab depuis la dernière cellule.
+• Supprimer : icône corbeille sur la ligne (ou sélection multiple + supprimer).
+• Glisser-déposer les lignes pour réordonner.
+
+
+PANNEAU FRET (optionnel)
+────────────────────────
+Activé via le bouton "Fret" en haut à droite.
+Permet d'estimer le coût du fret maritime en fonction du CBM et du poids de la liste.
+→ POL (port de chargement) · POD (port de déchargement) · Type de conteneur
+→ Résultat : taux de base, BAF, THC, ECA, total estimé
+→ Bouton "Imprimer" pour générer un PDF du récapitulatif fret.
+
+
+RÉCAPITULATIF PRIX (barre du bas)
+───────────────────────────────────
+Affiché dès qu'au moins un produit a un prix d'achat renseigné.
+
+• PA par devise     → Total des prix d'achat pour chaque devise utilisée.
+• Sans marge (€)   → Total PA converti en EUR au taux de change actuel.
+• Avec marge (€)   → Prix de vente cible total, en appliquant les marges produits.
+• Marge eff. %     → Marge effective pondérée sur l'ensemble de la liste.
+• Total cartons    → Nombre total de cartons (coin droit).
+
+
+RÉCAPITULATIF CBM (barre tout en bas)
+───────────────────────────────────────
+Affiché dès qu'au moins un produit a un CBM renseigné.
+
+• CBM total    → Volume total de la liste en m³.
+• Poids total  → Poids brut total en kg.
+• Conteneur    → Conteneur recommandé (20GP / 40GP / 40HC) selon volume + poids.
+• % rempli     → Taux de remplissage du conteneur :
+                   Vert (60–85%) = optimal · Ambre (>85%) = presque plein
+• Alerte poids → Si la limite de charge du conteneur est dépassée (en kg).
+
+
+EXPORT
+──────
+Menu "Exporter ▾" → 3 options :
+
+1. Export PDF
+   → Génère une liste de prix imprimable via la fenêtre d'impression du navigateur.
+   → Inclut : réf, description, CBM, poids, PA EUR, prix cible et marge.
+
+2. Export Excel (.xlsx)
+   → Génère un fichier .xlsx enregistré dans le dossier de l'application.
+   → Nom du fichier : ListePrix_<Client>_<NomListe>_<Date>.xlsx
+
+3. Bon de commande (PDF)
+   → Ouvre une modale pour renseigner le N° BC, la date de livraison et les conditions.
+   → Si la liste est liée à un client, ses coordonnées sont pré-remplies.
+   → Génère un document BC imprimable via la fenêtre d'impression.
+
+
+RACCOURCIS CLAVIER
+──────────────────
+  Ctrl+Z   → Annuler la dernière action (ne fonctionne pas si le curseur est dans un champ)
+  Tab      → Passer à la cellule suivante dans le tableau
+  Entrée   → Valider la cellule en cours d'édition
+  Échap    → Annuler l'édition en cours
+
+
+========================================

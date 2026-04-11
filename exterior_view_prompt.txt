@@ -1,0 +1,173 @@
+# 🎥 MISSION — Vue Extérieure Réaliste du Conteneur (PCLI)
+
+## RÔLE
+Tu es un senior Three.js developer spécialisé en rendu photoréaliste de scènes 3D industrielles.
+Tu travailles sur PCLI (Tauri + Svelte + TypeScript + Three.js).
+
+## CONTEXTE
+La scène Three.js existante affiche un conteneur maritime en vue intérieure (transparente / wireframe).
+On veut ajouter un bouton "Vue Extérieure" qui bascule vers un rendu photoréaliste de l'extérieur
+du conteneur, comme si on le voyait sur un quai de port.
+
+Ne touche qu'au composant Three.js existant (ContainerScene ou Visualisation.svelte).
+Ne casse aucun store, aucune route, aucun autre composant.
+
+---
+
+## ÉTAPE 1 — BOUTON TOGGLE UI
+
+Dans le panneau gauche (au-dessus ou en-dessous du toggle Empilement existant),
+ajoute un bouton toggle :
+
+  [ 🔍 Intérieur ]  [ 🚢 Extérieur ]
+
+State Svelte :
+  let viewMode: "interior" | "exterior" = "interior";
+
+Au clic sur "Extérieur" :
+  - Appelle switchToExteriorView()
+  - Masque les cartons individuels (mesh.visible = false pour chaque carton)
+  - Affiche le shell extérieur du conteneur (voir Étape 2)
+  - Repositionne la caméra en vue 3/4 avant (voir Étape 4)
+
+Au clic sur "Intérieur" :
+  - Appelle switchToInteriorView()
+  - Réaffiche les cartons (mesh.visible = true)
+  - Rétablit le conteneur wireframe/transparent
+  - Rétablit la caméra précédente (ou vue par défaut)
+
+---
+
+## ÉTAPE 2 — SHELL EXTÉRIEUR DU CONTENEUR
+
+Crée un groupe Three.js containerExterior (créé une seule fois, togglé visible/invisible).
+
+### 2a. Corps principal
+  const bodyGeo = new THREE.BoxGeometry(length, height, width);
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color: 0x2d6a4f,          // vert RAL 6028 conteneur standard
+    roughness: 0.75,
+    metalness: 0.45,
+    envMapIntensity: 1.2,
+  });
+
+### 2b. Rainures horizontales (corrugated steel effect)
+  Ajoute 8 à 12 planches plates (BoxGeometry très fines, height ~2cm) espacées régulièrement
+  sur les 4 faces verticales, couleur légèrement plus sombre (0x245a40), pour simuler
+  les ondes de tôle ondulée caractéristiques d'un conteneur maritime.
+
+### 2c. Portes arrière
+  Côté X- (arrière du conteneur) : 2 portes (gauche + droite).
+  Chaque porte = BoxGeometry(0.04, height * 0.97, width * 0.49).
+  Material identique au corps + bords métalliques (EdgesGeometry + LineSegments, 0x1a1a1a).
+  Ajoute 2 barres de verrouillage verticales (cylindres fins, couleur 0x888888).
+
+### 2d. Cadre / cornières
+  8 cornières aux arêtes verticales du conteneur :
+    CylinderGeometry(0.03, 0.03, height) ou BoxGeometry(0.06, height, 0.06)
+    couleur 0x333333 (acier foncé)
+
+### 2e. Plaque d'identification
+  Sprite ou PlaneGeometry(0.6, 0.3) sur la face avant (X+) avec une texture canvas :
+    - Fond blanc cassé
+    - Texte noir : "PCLI" en haut, numéro de conteneur généré aléatoirement (ex: PCLU1234567)
+    - Format ISO 6346 (4 lettres owner code + U + 6 chiffres + 1 check digit)
+  Générer la texture avec canvas 2D et THREE.CanvasTexture.
+
+---
+
+## ÉTAPE 3 — ÉCLAIRAGE EXTÉRIEUR RÉALISTE
+
+Quand viewMode === "exterior", remplace l'éclairage intérieur par :
+
+  // Lumière soleil (directionnelle)
+  const sun = new THREE.DirectionalLight(0xfff5e0, 2.5);
+  sun.position.set(10, 20, 8);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.far = 80;
+
+  // Ciel (ambiance diffuse)
+  const sky = new THREE.HemisphereLight(0x87ceeb, 0x3d2b1f, 0.8);
+  // 0x87ceeb = bleu ciel, 0x3d2b1f = brun sol (quai béton)
+
+  // Fill light léger côté opposé (évite les ombres trop dures)
+  const fill = new THREE.DirectionalLight(0xd0e8ff, 0.4);
+  fill.position.set(-8, 5, -5);
+
+Activer les ombres sur le renderer :
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+Ajouter un plan sol (quai béton) sous le conteneur :
+  PlaneGeometry(40, 40), rotation -π/2
+  MeshStandardMaterial({ color: 0x8a8a8a, roughness: 0.95, metalness: 0.0 })
+  receiveShadow = true
+
+---
+
+## ÉTAPE 4 — CAMÉRA VUE EXTÉRIEURE
+
+Transition fluide (TweenJS ou lerp manuel sur 60 frames) vers :
+
+  // Position : vue 3/4 avant-droit, légèrement en hauteur
+  targetPosition = new THREE.Vector3(length * 1.4, height * 1.2, width * 1.8);
+  targetLookAt   = new THREE.Vector3(0, height * 0.4, 0);
+
+  // Sauvegarder la position intérieure pour retour
+  savedCameraPos    = camera.position.clone();
+  savedCameraTarget = controls.target.clone();
+
+Animation lerp :
+  function animateCamera(from, to, fromTarget, toTarget, frames = 60) {
+    let f = 0;
+    function step() {
+      f++;
+      const t = f / frames;
+      const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; // easeInOut
+      camera.position.lerpVectors(from, to, ease);
+      controls.target.lerpVectors(fromTarget, toTarget, ease);
+      controls.update();
+      if (f < frames) requestAnimationFrame(step);
+    }
+    step();
+  }
+
+---
+
+## ÉTAPE 5 — TONE MAPPING et POST-PROCESSING
+
+Pour le rendu extérieur, active :
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+Pour l'intérieur, revenir à :
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.toneMappingExposure = 1.0;
+
+---
+
+## ÉTAPE 6 — CLEANUP
+
+Dans onDestroy() Svelte (déjà existant) :
+  - dispose() de tous les nouveaux geometries, materials, textures canvas
+  - Supprimer les lumières ajoutées (scene.remove)
+  - Ne pas laisser de memory leaks
+
+---
+
+## CONTRAINTES ABSOLUES
+
+  ✅ TypeScript strict, zéro any
+  ✅ Aucune lib externe ajoutée (Three.js déjà installé, TweenJS si déjà présent)
+  ✅ Le toggle Empilement (Optimal/Pack/Manuel) continue de fonctionner en vue Intérieure
+  ✅ Les stats (% fill, poids, CBM) restent visibles dans les 2 modes
+  ✅ Le bouton est stylé comme les boutons existants (Tailwind dark theme, CSS variables)
+  ✅ onDestroy : dispose complet, zéro memory leak
+  ✅ Fonctionne sur Tauri (pas d'accès réseau pour les textures — CanvasTexture uniquement)
+
+## LIVRABLE
+Diff ou fichier complet du composant Three.js modifié.
+Aucun autre fichier modifié.

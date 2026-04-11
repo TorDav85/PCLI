@@ -1,0 +1,73 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+release/
+
+# Rust/Tauri build
+src-tauri/target/
+.cargo/
+.rustup/
+ANICO Manager/
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+nohup_test.log
+start_node.log
+tauri-debug.log
+tauri-dev.log
+
+# Temp / scratch files
+*.tmp
+tmp.js
+tmp-edit.js
+edit-test.js
+qqq.js
+fix-package-json.cjs
+patch-clients-a11y.cjs
+patch-clients-labels.cjs
+line-refs.cjs
+codex_tmp.txt
+conv.txt
+qq.txt
+qq2.txt
+qjson.txt
+qtest.txt
+qtest2.txt
+qtest3.txt
+tmprep.txt
+zzz.txt
+t1.txt
+h
+0
+run-debug.bat
+
+# AppData (user data, not source)
+*.json.bak
+
+# Claude Code session data
+.claude/
+
+# Secrets
+.env
+
+# Freight-api files accidentally at repo root (belong to freight-api project)
+backend/
+frontend/
+/ports.json
+
+# Export / planning artefacts (too large, not source code)
+manager-complete-export/
