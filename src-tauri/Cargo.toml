@@ -1,6 +1,6 @@
 [package]  
 name = 'pcli'  
-version = '0.1.0'  
+version = '0.1.1'  
 description = 'ANICO Manager - gestion listes de prix et logistique'  
 authors = ['ANICO']  
 edition = '2021'  
