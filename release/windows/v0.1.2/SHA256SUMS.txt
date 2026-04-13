@@ -1,0 +1,1 @@
+586ab8ff0ca1e1a329a20a6f4bf68bbd372692d7f3c1baf9cc7d0bc8b2692ce2 *nsis/ANICO Manager_0.1.2_x64-setup.exe

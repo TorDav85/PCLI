@@ -1,0 +1,5 @@
+productName=ANICO Manager
+version=0.1.2
+builtAt=2026-04-13T17:13:56.1455858Z
+sourceBundleDir=C:\Users\nicov\Desktop\manager-master\src-tauri\target\release\bundle
+compiled=true

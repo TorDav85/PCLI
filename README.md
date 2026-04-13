@@ -3,7 +3,16 @@
 Application desktop de gestion import/pricing.
 Stack: **Tauri v2 + Svelte 5 + TypeScript strict + TailwindCSS v4 + Three.js**.
 
-Repo: [TorDav85/manager](https://github.com/TorDav85/manager)
+Repo: [TorDav85/PCLI](https://github.com/TorDav85/PCLI)
+Source applicative: [TorDav85/manager](https://github.com/TorDav85/manager)
+
+---
+
+## Dernier installateur Windows
+
+- Version: `0.1.2`
+- EXE (NSIS): [ANICO Manager_0.1.2_x64-setup.exe](release/windows/v0.1.2/nsis/ANICO%20Manager_0.1.2_x64-setup.exe)
+- SHA256: `586ab8ff0ca1e1a329a20a6f4bf68bbd372692d7f3c1baf9cc7d0bc8b2692ce2`
 
 ---
 
@@ -78,8 +87,8 @@ npm -v
 ```powershell
 # 1) Cloner
 cd C:\Users\nicov\Desktop
-git clone https://github.com/TorDav85/manager.git manager-master
-cd manager-master
+git clone https://github.com/TorDav85/PCLI.git pcli-publish-force
+cd pcli-publish-force
 
 # 2) Installer les dependances JS
 npm install
