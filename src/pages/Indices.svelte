@@ -45,7 +45,8 @@
   let fxError   = $state<string | null>(null);
   let fxData    = $state<ForexData | null>(null);
 
-  let abortCtrl: AbortController | null = null;
+  let wbCtrl: AbortController | null = null;
+  let fxCtrl: AbortController | null = null;
 
   // ── Listes filtrées par catégorie ─────────────────────────────────────────
   const wbPeriods: { id: PeriodId; label: string }[] = [
@@ -73,40 +74,56 @@
 
   // ── Chargement ────────────────────────────────────────────────────────────
   async function loadWb() {
-    abortCtrl?.abort();
-    abortCtrl = new AbortController();
+    wbCtrl?.abort();
+    const controller = new AbortController();
+    wbCtrl = controller;
     wbLoading = true; wbError = null; wbData = null;
     try {
-      wbData = await fetchIndice(wbIndicator, wbCountry, wbPeriod, abortCtrl.signal);
+      const data = await fetchIndice(wbIndicator, wbCountry, wbPeriod, controller.signal);
+      if (!controller.signal.aborted) wbData = data;
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
+      if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
       const e = err as IndiceServiceError;
       wbError = e.message ?? 'Erreur inconnue';
       onShowToast(wbError, 'error');
     } finally {
-      wbLoading = false;
+      if (wbCtrl === controller) wbLoading = false;
     }
   }
 
   async function loadFx() {
-    abortCtrl?.abort();
-    abortCtrl = new AbortController();
+    fxCtrl?.abort();
+    const controller = new AbortController();
+    fxCtrl = controller;
     fxLoading = true; fxError = null; fxData = null;
     const apiKey = $settingsStore.massive_api_key ?? '';
     try {
-      fxData = await fetchForex(fxTicker, fxPeriod, apiKey, abortCtrl.signal);
+      const data = await fetchForex(fxTicker, fxPeriod, apiKey, controller.signal);
+      if (!controller.signal.aborted) fxData = data;
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return;
+      if (controller.signal.aborted || (err as Error).name === 'AbortError') return;
       const e = err as MassiveServiceError;
       fxError = e.message ?? 'Erreur inconnue';
       if (e.type !== 'no_key') onShowToast(fxError, 'error');
     } finally {
-      fxLoading = false;
+      if (fxCtrl === controller) fxLoading = false;
     }
   }
 
   function load() {
     if (source === 'worldbank') loadWb(); else loadFx();
+  }
+
+  const wbShortcuts = [
+    { label: 'Inflation Chine', indicator: 'FP.CPI.TOTL.ZG', country: 'CN' },
+    { label: 'Inflation France', indicator: 'FP.CPI.TOTL.ZG', country: 'FR' },
+    { label: 'Change réel Chine', indicator: 'PX.REX.REER', country: 'CN' },
+  ];
+
+  function useShortcut(shortcut: typeof wbShortcuts[number]) {
+    wbIndicator = shortcut.indicator;
+    wbCountry = shortcut.country;
+    loadWb();
   }
 
   /** Défaut de paire par source */
@@ -128,12 +145,14 @@
     if (!currentPair || currentPair.category !== expectedCategory) {
       fxTicker = DEFAULT_TICKER[s];
       fxData = null;
+      loadFx();
+      return;
     }
     if (!fxData && !fxLoading) loadFx();
   }
 
   onMount(() => { load(); });
-  onDestroy(() => { abortCtrl?.abort(); });
+  onDestroy(() => { wbCtrl?.abort(); fxCtrl?.abort(); });
 
   // ── Helpers ───────────────────────────────────────────────────────────────
   function formatDate(d: string | null): string {
@@ -205,6 +224,7 @@
     <div class="flex gap-1 bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg p-1 w-fit">
       <button
         onclick={() => switchSource('worldbank')}
+        aria-pressed={source === 'worldbank'}
         class="px-4 py-1.5 text-xs rounded-md transition-colors
                {source === 'worldbank'
                  ? 'bg-[var(--color-primary)] text-white'
@@ -214,6 +234,7 @@
       </button>
       <button
         onclick={() => switchSource('forex')}
+        aria-pressed={source === 'forex'}
         class="px-4 py-1.5 text-xs rounded-md transition-colors
                {source === 'forex'
                  ? 'bg-[var(--color-primary)] text-white'
@@ -223,6 +244,7 @@
       </button>
       <button
         onclick={() => switchSource('metals')}
+        aria-pressed={source === 'metals'}
         class="px-4 py-1.5 text-xs rounded-md transition-colors
                {source === 'metals'
                  ? 'bg-amber-500 text-white'
@@ -236,6 +258,19 @@
          SOURCE : WORLD BANK
     ═══════════════════════════════════════════════════════════════════════ -->
     {#if source === 'worldbank'}
+
+      <div class="space-y-2">
+        <p class="text-xs font-semibold text-[var(--color-muted)]">Accès rapide</p>
+        <div class="flex flex-wrap gap-2">
+          {#each wbShortcuts as shortcut}
+            <button onclick={() => useShortcut(shortcut)}
+              aria-pressed={wbIndicator === shortcut.indicator && wbCountry === shortcut.country}
+              class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-1.5 text-xs text-[var(--color-text)] hover:border-[var(--color-primary)]">
+              {shortcut.label}
+            </button>
+          {/each}
+        </div>
+      </div>
 
       <!-- Filtres WB -->
       <div class="flex flex-wrap gap-3 items-end">

@@ -4,27 +4,29 @@
   import Toast from "./lib/components/Toast.svelte";
   import Modal from "./lib/components/Modal.svelte";
   import Dashboard from "./pages/Dashboard.svelte";
-  import Listes from "./pages/Listes.svelte";
-  import Clients from "./pages/Clients.svelte";
-  import { invoke } from "@tauri-apps/api/core";
+  import { getAppDataDir, createDirAll } from "./lib/api/fs.api";
   import { settingsStore } from "./lib/stores/settings.store";
   import { produitsStore } from "./lib/stores/produits.store";
   import { clientsStore } from "./lib/stores/clients.store";
   import { fournisseursStore } from "./lib/stores/fournisseurs.store";
-  import Fournisseurs from "./pages/Fournisseurs.svelte";
   import { IS_TAURI } from "./lib/utils/platform";
   import CurrencyWidget from "./lib/components/CurrencyWidget.svelte";
+  import QuickAccess from "./lib/components/QuickAccess.svelte";
   import { logger } from "./lib/utils/logger";
+  import { isRouteId, type RouteId } from "./lib/navigation";
 
   // Lazy-load heavy pages only when the user navigates to them
-  const VisualisationModule = import("./pages/Visualisation.svelte");
-  const IndicesModule = import("./pages/Indices.svelte");
-  const FretModule = import("./pages/Fret.svelte");
-
-  type RouteId = "dashboard" | "listes" | "clients" | "fournisseurs" | "visualisation" | "indices" | "fret";
+  const loadListes = () => import("./pages/Listes.svelte");
+  const loadClients = () => import("./pages/Clients.svelte");
+  const loadFournisseurs = () => import("./pages/Fournisseurs.svelte");
+  const loadVisualisation = () => import("./pages/Visualisation.svelte");
+  const loadIndices = () => import("./pages/Indices.svelte");
+  const loadFret = () => import("./pages/Fret.svelte");
+  const loadCatalogue = () => import("./pages/Catalogue.svelte");
 
   let activeRoute = $state<RouteId>("dashboard");
   let settingsModalOpen = $state(false);
+  let quickAccessOpen = $state(false);
   let toast: Toast;
 
   let appReady = $state(false);
@@ -43,8 +45,8 @@
         await Promise.all([settingsStore.load(), produitsStore.load(), clientsStore.load(), fournisseursStore.load()]);
         // Ensure app data directory exists (Tauri only)
         if (IS_TAURI) {
-          const appDataDir: string = await invoke('get_app_data_dir');
-          await invoke('create_dir_all', { path: appDataDir }).catch(() => {/* non-fatal */});
+          const appDataDir = await getAppDataDir();
+          await createDirAll(appDataDir).catch(() => {/* non-fatal */});
         }
         appReady = true;
         toast.show('PCLI chargé', 'success');
@@ -71,13 +73,39 @@
 
   let pendingListeId   = $state<string | null>(null);
   let pendingClientId  = $state<string | null>(null);
+  let pendingQuery = $state<string | null>(null);
 
-  function navigate(route: string, opts?: { listeId?: string; clientId?: string }) {
-    activeRoute      = route as RouteId;
+  function navigate(route: string, opts?: { listeId?: string; clientId?: string; query?: string }) {
+    if (!isRouteId(route)) return;
+    activeRoute      = route;
     pendingListeId   = opts?.listeId  ?? null;
     pendingClientId  = opts?.clientId ?? null;
+    pendingQuery = opts?.query ?? null;
   }
 </script>
+
+<svelte:window onkeydown={(event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault();
+    quickAccessOpen = !quickAccessOpen;
+  }
+}} />
+
+{#if quickAccessOpen}
+  <QuickAccess onNavigate={navigate} onClose={() => quickAccessOpen = false} />
+{/if}
+
+{#snippet pageLoading()}
+  <div class="flex flex-1 items-center justify-center" role="status" aria-label="Chargement de la page">
+    <div class="w-6 h-6 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
+  </div>
+{/snippet}
+
+{#snippet pageError()}
+  <div class="flex flex-1 items-center justify-center text-sm text-[var(--color-danger)]" role="alert">
+    Impossible de charger cette page. Essayez de la rouvrir.
+  </div>
+{/snippet}
 
 {#if !appReady}
   <div class="flex h-screen items-center justify-center bg-[var(--color-bg)]">
@@ -92,31 +120,58 @@
       {activeRoute}
       onNavigate={navigate}
       onSettings={() => (settingsModalOpen = true)}
+      onQuickAccess={() => quickAccessOpen = true}
     />
 
     <main class="flex-1 overflow-hidden flex flex-col">
       {#if activeRoute === "dashboard"}
         <Dashboard onNavigate={navigate} onShowToast={showToast} />
+      {:else if activeRoute === "catalogue"}
+        {#await loadCatalogue()}
+          {@render pageLoading()}
+        {:then mod}
+          <mod.default onNavigate={navigate} initialQuery={pendingQuery} />
+        {:catch}
+          {@render pageError()}
+        {/await}
       {:else if activeRoute === "listes"}
-        <Listes onShowToast={showToast} onNavigate={navigate} initialListeId={pendingListeId} onOpenSettings={() => (settingsModalOpen = true)} />
+        {#await loadListes()}
+          {@render pageLoading()}
+        {:then mod}
+          <mod.default onShowToast={showToast} onNavigate={navigate} initialListeId={pendingListeId} onOpenSettings={() => (settingsModalOpen = true)} />
+        {:catch}
+          {@render pageError()}
+        {/await}
       {:else if activeRoute === "clients"}
-        <Clients onShowToast={showToast} onNavigate={navigate} initialClientId={pendingClientId} />
+        {#await loadClients()}
+          {@render pageLoading()}
+        {:then mod}
+          <mod.default onShowToast={showToast} onNavigate={navigate} initialClientId={pendingClientId} />
+        {:catch}
+          {@render pageError()}
+        {/await}
       {:else if activeRoute === "fournisseurs"}
-        <Fournisseurs onShowToast={showToast} onNavigate={navigate} />
+        {#await loadFournisseurs()}
+          {@render pageLoading()}
+        {:then mod}
+          <mod.default onShowToast={showToast} onNavigate={navigate} />
+        {:catch}
+          {@render pageError()}
+        {/await}
       {:else if activeRoute === "visualisation"}
-        {#await VisualisationModule}
+        {#await loadVisualisation()}
           <div class="flex flex-1 items-center justify-center">
             <div class="w-6 h-6 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
           </div>
         {:then mod}
-          <mod.default onShowToast={showToast} />
+          <mod.default onShowToast={showToast} onNavigate={navigate} />
         {:catch}
           <div class="flex flex-1 items-center justify-center text-[var(--color-danger)] text-sm">
             Impossible de charger la visualisation 3D.
           </div>
         {/await}
       {:else if activeRoute === "indices"}
-        {#await IndicesModule}
+        {#await loadIndices()}
           <div class="flex flex-1 items-center justify-center">
             <div class="w-6 h-6 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
           </div>
@@ -128,7 +183,7 @@
           </div>
         {/await}
       {:else if activeRoute === "fret"}
-        {#await FretModule}
+        {#await loadFret()}
           <div class="flex flex-1 items-center justify-center">
             <div class="w-6 h-6 border-2 border-[var(--color-primary)] border-t-transparent rounded-full animate-spin"></div>
           </div>

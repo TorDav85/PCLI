@@ -5,10 +5,11 @@
     ArrowRight, Boxes,
   } from "lucide-svelte";
   import TopBar from "../lib/components/TopBar.svelte";
+  import AgentStatusPanel from "../lib/components/AgentStatusPanel.svelte";
   import { settingsStore } from "../lib/stores/settings.store";
   import { tauxPerime } from "../lib/services/pricing";
   import {
-    kpiStats, cbmParListe, statutsProjets, topProduits,
+    dashboardPeriod, volumeMensuel, kpiStats, cbmParListe, statutsProjets, topProduits,
     fournisseursKpi, activiteRecente, alertes,
   } from "../lib/stores/dashboard";
   import { CATEGORIES } from "../lib/stores/fournisseurs.store";
@@ -21,6 +22,8 @@
 
   const settings   = $derived($settingsStore);
   const kpi        = $derived($kpiStats);
+  const monthly = $derived($volumeMensuel);
+  const monthlyMax = $derived(Math.max(1, ...monthly.map(m => m.cbm)));
   const barData    = $derived($cbmParListe);
   const donutData  = $derived($statutsProjets);
   const top5       = $derived($topProduits);
@@ -110,7 +113,7 @@
 </script>
 
 <div class="flex flex-col h-full overflow-hidden">
-  <TopBar title="Dashboard" subtitle="Vue d'ensemble">
+  <TopBar title="Dashboard" subtitle="Vue d’ensemble des opérations">
     {#snippet actions()}
       <span class="text-xs {tauxBadgeColor} flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full {tauxAge < 24 ? 'bg-[var(--color-success)] animate-pulse' : tauxPerimeFlag ? 'bg-[var(--color-danger)]' : 'bg-[var(--color-warning)]'}"></span>
@@ -135,11 +138,39 @@
   </TopBar>
 
   <div class="flex-1 overflow-auto p-5 flex flex-col gap-5">
+    <section class="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <h2 class="text-sm font-semibold text-[var(--color-text)]">Accès rapide</h2>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {#each [{ route: 'catalogue', label: 'Chercher un produit' }, { route: 'listes', label: 'Listes de prix' }, { route: 'clients', label: 'Clients et projets' }, { route: 'visualisation', label: 'Studio 3D' }, { route: 'fret', label: 'Calculer le fret' }] as action}
+          <button onclick={() => onNavigate(action.route)}
+            class="rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] px-3 py-2 text-sm text-[var(--color-text)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]">
+            {action.label}
+          </button>
+        {/each}
+      </div>
+    </section>
+    {#if import.meta.env.DEV}<AgentStatusPanel />{/if}
 
     <!-- ════════════════════════════════════════════════════════════════════
          ROW 1 — 6 KPI cards with colored left accent
          ════════════════════════════════════════════════════════════════════ -->
-    <div class="grid grid-cols-3 xl:grid-cols-6 gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-lg font-semibold text-[var(--color-text)]">Indicateurs</h2>
+        <p class="text-xs text-[var(--color-muted)]">Fiches modifiées sur la période sélectionnée</p>
+      </div>
+      <div class="flex gap-1" role="group" aria-label="Période des indicateurs">
+        {#each [{ value: '30', label: '30 jours' }, { value: '90', label: '90 jours' }, { value: 'all', label: 'Tout' }] as option}
+          <button
+            onclick={() => dashboardPeriod.set(option.value === '30' ? '30' : option.value === '90' ? '90' : 'all')}
+            aria-pressed={$dashboardPeriod === option.value}
+            class="rounded-lg px-3 py-1.5 text-xs border transition-colors"
+            style="background:{$dashboardPeriod === option.value ? 'var(--color-primary)' : 'var(--color-card)'};color:{$dashboardPeriod === option.value ? 'white' : 'var(--color-muted)'};border-color:var(--color-border)"
+          >{option.label}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
 
       <!-- Listes de prix -->
       <button onclick={() => onNavigate('listes')} class="kpi-card group text-left relative overflow-hidden">
@@ -179,7 +210,7 @@
           </div>
         </div>
         <p class="text-2xl font-extrabold text-[var(--color-text)] leading-none tabular-nums">{kpi.totalCbm.toFixed(1)}<span class="text-sm font-semibold text-[var(--color-muted)] ml-0.5">m³</span></p>
-        <p class="text-[10px] text-[var(--color-muted)] mt-1.5">{barData.length} liste{barData.length !== 1 ? 's' : ''} avec CBM</p>
+        <p class="text-[10px] text-[var(--color-muted)] mt-1.5">Volume des fiches sélectionnées</p>
       </button>
 
       <!-- Valeur PA + Vente -->
@@ -242,6 +273,22 @@
       </button>
     </div>
 
+    <section class="dash-panel">
+      <h2 class="dash-title">Volume par mois de modification</h2>
+      <p class="text-xs text-[var(--color-muted)] mt-1">Volume actuel des listes sélectionnées, regroupé sur les six derniers mois.</p>
+      <div class="grid grid-cols-6 gap-3 mt-4">
+        {#each monthly as month}
+          <div class="flex flex-col items-center gap-1 min-w-0">
+            <span class="text-xs tabular-nums text-[var(--color-text)]">{month.cbm.toFixed(1)} m³</span>
+            <div class="h-20 w-full max-w-16 rounded-md bg-[var(--color-bg)] flex items-end overflow-hidden">
+              <div class="w-full rounded-md" style="height:{month.cbm / monthlyMax * 100}%;background:var(--color-primary)"></div>
+            </div>
+            <span class="text-[10px] text-[var(--color-muted)]">{month.month}</span>
+          </div>
+        {/each}
+      </div>
+    </section>
+
     <!-- ════════════════════════════════════════════════════════════════════
          ROW 2 — CBM HTML bars (2/3) + Statuts projets (1/3)
          ════════════════════════════════════════════════════════════════════ -->
@@ -250,7 +297,7 @@
       <!-- CBM par liste — HTML rows -->
       <div class="lg:col-span-2 dash-panel">
         <div class="flex items-center justify-between mb-4">
-          <h2 class="dash-title">CBM par liste de prix</h2>
+          <h2 class="dash-title">CBM par liste de prix · toutes périodes</h2>
           {#if barData.length > 0}
             <span class="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-md bg-[var(--color-bg)] text-[var(--color-muted)]">
               {barData.reduce((s, b) => s + b.cbm, 0).toFixed(1)} m³ total
@@ -314,7 +361,7 @@
 
       <!-- Statuts projets (donut) -->
       <div class="dash-panel">
-        <h2 class="dash-title mb-4">Statuts projets</h2>
+        <h2 class="dash-title mb-4">Statuts projets · toutes périodes</h2>
         {#if donutData.total === 0}
           <div class="flex flex-col gap-1 py-1">
             <button

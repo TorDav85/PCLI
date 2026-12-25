@@ -3,16 +3,7 @@
 Application desktop de gestion import/pricing.
 Stack: **Tauri v2 + Svelte 5 + TypeScript strict + TailwindCSS v4 + Three.js**.
 
-Repo: [TorDav85/PCLI](https://github.com/TorDav85/PCLI)
-Source applicative: [TorDav85/manager](https://github.com/TorDav85/manager)
-
----
-
-## Dernier installateur Windows
-
-- Version: `0.1.2`
-- EXE (NSIS): [ANICO Manager_0.1.2_x64-setup.exe](release/windows/v0.1.2/nsis/ANICO%20Manager_0.1.2_x64-setup.exe)
-- SHA256: `586ab8ff0ca1e1a329a20a6f4bf68bbd372692d7f3c1baf9cc7d0bc8b2692ce2`
+Repo: [TorDav85/manager](https://github.com/TorDav85/manager)
 
 ---
 
@@ -42,8 +33,56 @@ Source applicative: [TorDav85/manager](https://github.com/TorDav85/manager)
 - Visualisation 3D de chargement (Three.js)
 - Dashboard KPI
 - Indices financiers
+- Catalogue de produits avec recherche, images et import sélectif vers une liste
 
 ---
+
+## Orchestrateur local de vérification
+
+Pour lancer le serveur web et le suivi des onglets ensemble, utilisez `npm run dev:agents`.
+Pour un serveur déjà ouvert ou Tauri, lancez `npm run agents:watch` dans un second terminal.
+`npm run agents:check` exécute un contrôle unique et retourne un code d’échec si une vérification échoue.
+
+L’orchestrateur lance des agents de vérification locaux par onglet. Ils contrôlent la compilation client
+et les tests métier associés. Les contrôles globaux exécutent les tests, le lint, la vérification
+TypeScript/Svelte et la compilation. Le tableau de bord affiche les résultats en développement.
+Les rapports et journaux se trouvent dans `.agent-reports/`.
+Ces agents sont des processus de contrôle déterministes. Ils ne modifient pas le code et
+ne remplacent pas une vérification interactive des vues 3D.
+
+## Catalogue et accès rapide
+
+Le menu Catalogue contient les 1 666 lignes candidates du recensement et 391 vignettes
+uniques associées à 688 lignes. Utilisez Ctrl+K pour ouvrir une page ou rechercher un produit.
+Sélectionnez des lignes puis créez une liste dans la devise choisie. Les lignes sans prix
+dans cette devise sont ignorées. Les dimensions sont copiées uniquement après confirmation
+qu’elles décrivent les cartons. Les quantités et poids sources restent en notes.
+
+Les données peuvent inclure plusieurs versions d’un devis. Vérifiez les unités et les
+associations d’images avant de les utiliser. Les originaux restent dans le dossier
+d’export externe. Pour régénérer les données et vignettes, utilisez
+`python scripts/catalogue/prepare.py <dossier-export>` avec Pillow installé.
+
+## Studio de transport
+
+Dans Visualisation, ajoutez plusieurs produits et comparez les chargements dans le Boeing 777F
+et les conteneurs 20DV, 40DV et 40HC. Les capacités par produit correspondent à une grille
+homogène indicative. Le plan mixte est heuristique et limité à 500 cartons affichés.
+Les contours de l’avion, les palettes, le centrage, les contraintes cumulées au sol et les
+conditions de manutention doivent être confirmés auprès du transporteur.
+
+Le calcul aérien utilise le volume en cm³ divisé par 6 000. Le calcul cargo au volume utilise
+le volume en cm³ divisé par 1 000. Le poids taxable est le maximum du poids brut et du poids
+volumétrique de l’expédition. Le coût estimé utilise le tarif saisi par kg facturé.
+Les conventions tarifaires et arrondis sont à confirmer auprès du transporteur.
+Le maritime FCL se chiffre généralement au conteneur.
+
+Sources des modèles indicatifs
+
+- [Boeing 777F](https://investors.boeing.com/investors/news/press-release-details/2023/Silk-Way-West-Airlines-Takes-Delivery-of-First-Boeing-777-Freighter/default.aspx)
+- [ANA Cargo 777F](https://www.anacargo.jp/en/int/specification/b7f.html)
+- [Maersk, équipements et dimensions](https://www.maersk.com/~/media_sc9/maersk/local-information/files/europe/greece/import/equipment-flyer.pdf#page=2)
+- [IATA, calcul du poids volumétrique](https://www.iata.org/en/publications/newsletters/iata-knowledge-hub/air-cargo-tariffs-and-rules-what-you-need-to-know/)
 
 ## Stack technique
 
@@ -87,8 +126,8 @@ npm -v
 ```powershell
 # 1) Cloner
 cd C:\Users\nicov\Desktop
-git clone https://github.com/TorDav85/PCLI.git pcli-publish-force
-cd pcli-publish-force
+git clone https://github.com/TorDav85/manager.git manager-master
+cd manager-master
 
 # 2) Installer les dependances JS
 npm install

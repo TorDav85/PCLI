@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Upload, Download, ChevronDown, FileText, FileSpreadsheet, TrendingUp, Package, RotateCcw, Ship, Undo2, UserPlus, UserMinus, Users, Send, X } from "lucide-svelte";
+  import { Plus, Upload, Download, ChevronDown, FileText, FileSpreadsheet, TrendingUp, Package, RotateCcw, Ship, Undo2, UserPlus, UserMinus, Users, Send, X, Columns2 } from "lucide-svelte";
   import TopBar from "../lib/components/TopBar.svelte";
   import FretPanel from "../lib/components/FretPanel.svelte";
   import EmptyState from "../lib/components/EmptyState.svelte";
@@ -8,6 +8,7 @@
   import Modal from "../lib/components/Modal.svelte";
   import ListeSidebar from "../lib/components/ListeSidebar.svelte";
   import ProduitTable from "../lib/components/ProduitTable.svelte";
+  import ComparaisonListes from "../lib/components/ComparaisonListes.svelte";
   import { produitsStore, undoDepth } from "../lib/stores/produits.store";
   import type { ListeTemplate } from "../lib/stores/produits.store";
   import { clientsStore } from "../lib/stores/clients.store";
@@ -32,6 +33,7 @@
   let showNouvelleModal = $state(false);
   let showImportModal = $state(false);
   let showFret = $state(false);
+  let showComparaison = $state(false);
 
   // ── Export state ─────────────────────────────────────────
   let showExportMenu   = $state(false);
@@ -140,10 +142,10 @@
   const tauxPerime = $derived(tauxAge > 48);
 
   // Récap logistique
-  const recap = $derived(() => {
+  const recap = $derived.by(() => {
     if (!selectedListe || selectedListe.produits.length === 0) return null;
     const cbmTotal = selectedListe.produits.reduce((s, p) => s + (p.cbm_carton ?? 0) * (p.qte_carton ?? 1), 0);
-    const kgTotal  = selectedListe.produits.reduce((s, p) => s + (p.poids_brut_kg ?? 0), 0);
+    const kgTotal  = selectedListe.produits.reduce((s, p) => s + (p.poids_brut_kg ?? 0) * (p.qte_carton ?? 1), 0);
     const resultatConteneur: ResultatConteneur = conteneurOptimal(cbmTotal, kgTotal);
     return { cbmTotal, kgTotal, resultatConteneur };
   });
@@ -299,8 +301,22 @@
 }} />
 
 <div class="flex flex-col h-full overflow-hidden">
-  <TopBar title="Listes de prix" subtitle="Gestion, export et analyse">
+  <TopBar title="Listes de prix" subtitle="Produits, prix et propositions">
     {#snippet actions()}
+      <button onclick={() => onNavigate?.('catalogue')} disabled={!onNavigate}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-card)] disabled:opacity-40">
+        <Package size={13} /> Catalogue produits
+      </button>
+      <button
+        onclick={() => (showComparaison = true)}
+        disabled={!selectedListeId || listes.length < 2}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg
+               text-[var(--color-muted)] border border-[var(--color-border)]
+               hover:bg-[var(--color-card)] hover:text-[var(--color-text)] transition-all
+               disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        <Columns2 size={13} /> Comparer
+      </button>
       <button
         onclick={() => (showFret = !showFret)}
         disabled={!selectedListeId}
@@ -683,7 +699,7 @@
 
         <!-- Fret panel -->
         {#if showFret}
-          {@const r = recap()}
+          {@const r = recap}
           <FretPanel
             cbmTotal={r?.cbmTotal ?? 0}
             kgTotal={r?.kgTotal ?? 0}
@@ -734,8 +750,8 @@
         {/if}
 
         <!-- Récap CBM -->
-        {#if recap()}
-          {@const r = recap()!}
+        {#if recap}
+          {@const r = recap}
           {@const rc = r.resultatConteneur}
           <div class="flex items-center gap-3 px-4 py-2 border-t border-[var(--color-border)] bg-[var(--color-surface)] flex-shrink-0 text-xs">
             <div class="flex items-center gap-1.5 shrink-0">
@@ -785,6 +801,8 @@
     </div>
   </div>
 </div>
+
+<ComparaisonListes open={showComparaison} liste={selectedListe} {listes} onClose={() => (showComparaison = false)} />
 
 <!-- Bon de Commande modal -->
 <Modal

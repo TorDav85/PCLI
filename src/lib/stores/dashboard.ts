@@ -1,4 +1,5 @@
-import { derived } from 'svelte/store';
+import { derived, writable } from 'svelte/store';
+import { modifiedInPeriod, volumeByMonth, type DashboardPeriod } from '../services/dashboard-period';
 import { produitsStore } from './produits.store';
 import { clientsStore } from './clients.store';
 import { settingsStore } from './settings.store';
@@ -10,9 +11,21 @@ function toEur(pa: number, devise: string, taux: Record<string, number>): number
   try { return convertirEnEur(pa, devise, taux); } catch { return 0; }
 }
 
+export const dashboardPeriod = writable<DashboardPeriod>('all');
+export const listesPeriode = derived([produitsStore, dashboardPeriod], ([listes, period]) =>
+  listes.filter(l => modifiedInPeriod(l.updated_at, period))
+);
+export const volumeMensuel = derived(listesPeriode, listes => volumeByMonth(listes));
+const clientsPeriode = derived([clientsStore, dashboardPeriod], ([clients, period]) =>
+  clients.filter(c => modifiedInPeriod(c.updated_at, period))
+);
+const fournisseursPeriode = derived([fournisseursStore, dashboardPeriod], ([fournisseurs, period]) =>
+  fournisseurs.filter(f => modifiedInPeriod(f.updated_at, period))
+);
+
 // ── KPI Stats ─────────────────────────────────────────────────────────────────
 export const kpiStats = derived(
-  [produitsStore, clientsStore, settingsStore],
+  [listesPeriode, clientsPeriode, settingsStore],
   ([$listes, $clients, $settings]) => {
     const taux = $settings.taux as Record<string, number>;
     let totalCbm = 0, totalEur = 0, totalVente = 0, totalProduits = 0;
@@ -48,7 +61,7 @@ export const kpiStats = derived(
 );
 
 // ── Fournisseurs KPI ─────────────────────────────────────────────────────────
-export const fournisseursKpi = derived(fournisseursStore, ($fournisseurs) => {
+export const fournisseursKpi = derived(fournisseursPeriode, ($fournisseurs) => {
   const byCategorie: Record<string, number> = {};
   const byPays: Record<string, number> = {};
   for (const f of $fournisseurs) {

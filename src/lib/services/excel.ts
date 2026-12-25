@@ -125,7 +125,7 @@ export function writeLandedCostExcel(
   const HEADERS = [
     'Réf', 'Description',
     'PA×Qté (€)', 'CBM (m³)', 'Fret alloué (€)',
-    'Code HS', 'Taux douane (%)', 'Droits douane (€)',
+    'Code HS', 'Taux douane (%)', 'Droits douane (€)', 'Antidumping (%)', 'Antidumping (€)',
     'Coût total (€)', '/CTN (€)', '% Fret',
   ];
 
@@ -138,6 +138,8 @@ export function writeLandedCostExcel(
     l.produit.hs_code ?? '',
     l.droits_taux,
     l.droits_eur,
+    l.antidumping_taux,
+    l.antidumping_eur,
     l.cout_total_eur,
     l.cout_total_par_carton,
     l.pct_fret,
@@ -150,6 +152,7 @@ export function writeLandedCostExcel(
     result.freight_eur,
     '', '',
     result.droits_total_eur,
+    '', result.antidumping_total_eur,
     result.total_final_eur,
     '', result.pct_fret_global,
   ];
@@ -171,7 +174,7 @@ export function writeLandedCostExcel(
 
   ws['!cols'] = [
     { wch: 12 }, { wch: 36 }, { wch: 13 }, { wch: 10 }, { wch: 14 },
-    { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 8 },
+    { wch: 10 }, { wch: 15 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 13 }, { wch: 10 }, { wch: 8 },
   ];
 
   const sheetName = titreListe.slice(0, 28) + ' LC';

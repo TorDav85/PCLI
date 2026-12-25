@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Package, AlertTriangle, TrendingDown, CheckCircle } from 'lucide-svelte';
 
-  type Mode = 'air' | 'sea';
+  type Mode = 'air' | 'sea' | 'road';
   type CountryKey = 'France' | 'Germany' | 'Italy' | 'Spain' | 'Netherlands' | 'Luxembourg' | 'Poland' | 'Belgium';
 
   interface Props {
@@ -57,7 +57,7 @@
     return isNaN(v) || v < 0 ? null : v;
   }
 
-  const divisor = $derived.by(() => mode === 'air' ? 5000 : 6000);
+  const divisor = $derived.by(() => mode === 'air' ? 6000 : mode === 'sea' ? 1000 : 6000);
 
   const volPerCarton = $derived.by(() =>
     length && width && height && length > 0 && width > 0 && height > 0
@@ -145,7 +145,7 @@
       <div>
         <p class="text-xs font-medium text-[var(--color-muted)] mb-2">Mode de transport</p>
         <div class="flex gap-2">
-          {#each [['air', 'Aérien / Express', '÷5000'], ['sea', 'Maritime / Route', '÷6000']] as [val, label, hint]}
+          {#each [['air', 'Aérien / Express', '÷6000'], ['sea', 'Cargo maritime', '÷1000'], ['road', 'Route', '÷6000']] as [val, label, hint]}
             <button
               type="button"
               onclick={() => { mode = val as Mode; }}

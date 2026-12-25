@@ -1,9 +1,14 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { Download, FileText, Columns2 } from "lucide-svelte";
+  import { Download, FileText, Columns2, Calculator } from "lucide-svelte";
   import TopBar from "../lib/components/TopBar.svelte";
   import { printDocument, buildPackingReportHTML } from "../lib/services/print";
   import ContainerScene from "../lib/components/ContainerScene.svelte";
+  import Modal from "../lib/components/Modal.svelte";
+  import CargoPreviewCalculator from "../lib/components/CargoPreviewCalculator.svelte";
+  import CargoTransportCompare from "../lib/components/CargoTransportCompare.svelte";
+  import CargoClientStudio from "../lib/components/CargoClientStudio.svelte";
+  import { volumeScale } from "../lib/services/cargo-preview";
   import { produitsStore } from "../lib/stores/produits.store";
   import { CONTENEURS, conteneurOptimal, couleurRemplissage } from "../lib/services/logistique";
   import {
@@ -14,9 +19,10 @@
 
   interface Props {
     onShowToast: (msg: string, type: "success" | "error" | "info" | "warning") => void;
+    onNavigate: (route: string, opts?: { listeId?: string; clientId?: string }) => void;
   }
 
-  let { onShowToast }: Props = $props();
+  let { onShowToast, onNavigate }: Props = $props();
   void onShowToast;
 
   let selectedListeId       = $state<string | null>(null);
@@ -29,6 +35,12 @@
   let resetSignal           = $state(0);
   let activeContainerIdx    = $state(0);
   let sceneRef              = $state<{ exportPng: () => void } | null>(null);
+  let showCargoCalculator   = $state(false);
+  let showTransportCompare = $state(false);
+  let showClientStudio = $state(true);
+  let volumeIncrease      = $state(0);
+  let applyVolumeIncrease = $state(false);
+  const sceneScale = $derived(applyVolumeIncrease ? volumeScale(volumeIncrease) : 1);
 
   // --- Ordre des produits (drag & drop pointer-based) ---
   let productOrder  = $state<string[]>([]);
@@ -120,7 +132,10 @@
         result.push({
           ...box,
           id: `${box.id}-${k}`,
-          cbmCarton: p.cbm_carton ?? 0,
+          depth: box.depth * sceneScale,
+          width: box.width * sceneScale,
+          height: box.height * sceneScale,
+          cbmCarton: (p.cbm_carton && p.cbm_carton > 0 ? p.cbm_carton : box.depth * box.width * box.height) * sceneScale ** 3,
           poidsKg:   p.poids_brut_kg ?? 0,
         });
       }
@@ -172,6 +187,7 @@
   });
 
   $effect(() => {
+    if (showTransportCompare || showClientStudio) return;
     const boxes = boxesToPlace;
     const mode  = packingMode;
     const dims: ContainerDims = {
@@ -550,9 +566,26 @@
   });
 </script>
 
+{#if showClientStudio}
+  <CargoClientStudio {listes} bind:selectedListeId onCatalog={() => onNavigate('catalogue')}
+    onAdvanced={() => { showClientStudio = false; showTransportCompare = true; }}
+    onClose={() => (showClientStudio = false)} />
+{:else if showTransportCompare}
+  <CargoTransportCompare {listes} bind:selectedListeId onClose={() => { showTransportCompare = false; showClientStudio = true; }} />
+{:else}
 <div class="flex flex-col h-full overflow-hidden">
   <TopBar title="Visualisation 3D" subtitle="Chargement conteneur">
     {#snippet actions()}
+      <button onclick={() => (showClientStudio = true)}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] hover:border-[var(--color-primary)]">
+        Comparer avion / conteneur
+      </button>
+      <button
+        onclick={() => (showCargoCalculator = true)}
+        class="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)] hover:border-[var(--color-primary)]"
+      >
+        <Calculator size={15} /> Calculateur cargo
+      </button>
       <select
         bind:value={selectedListeId}
         class="text-sm bg-[var(--color-card)] border border-[var(--color-border)]
@@ -618,6 +651,13 @@
       {/if}
     {/snippet}
   </TopBar>
+
+  {#if applyVolumeIncrease && volumeIncrease > 0}
+    <div class="flex items-center justify-between gap-3 px-4 py-2 text-xs bg-[var(--color-card)] text-[var(--color-muted)]">
+      <span>Placement 3D avec majoration de volume de {volumeIncrease} %</span>
+      <button class="text-[var(--color-primary)] hover:underline" onclick={() => (applyVolumeIncrease = false)}>Désactiver</button>
+    </div>
+  {/if}
 
   <div class="flex flex-1 overflow-hidden">
     <!-- Panneau gauche -->
@@ -1424,3 +1464,8 @@
     {/if}
   </div>
 </div>
+
+<Modal open={showCargoCalculator} title="Calculateur aérien et cargo" wide onClose={() => (showCargoCalculator = false)}>
+  <CargoPreviewCalculator produits={selectedListe?.produits ?? []} bind:percentage={volumeIncrease} bind:applyToScene={applyVolumeIncrease} />
+</Modal>
+{/if}

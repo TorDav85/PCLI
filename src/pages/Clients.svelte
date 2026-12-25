@@ -20,6 +20,7 @@
   const listes  = $derived($produitsStore);
   let selectedId = $state<string | null>(null);
   let search = $state("");
+  let projectStatus = $state<StatutProjet | ''>('');
   let showNouveauModal = $state(false);
   let showArborescence = $state(false);
   let copiedDossier = $state(false);
@@ -54,12 +55,20 @@
   // ── Derived ─────────────────────────────────────────────
   const filtered = $derived(
     clients.filter((c) => {
-      const q = search.toLowerCase();
-      return !q || c.ref.toLowerCase().includes(q) || c.nom.toLowerCase().includes(q) || c.pays.toLowerCase().includes(q);
+      const q = normalizeSearch(search);
+      return !q || [c.ref, c.nom, c.pays, c.email, ...c.projets.map(p => p.sujet)]
+        .some(value => normalizeSearch(value).includes(q));
     })
   );
 
+  function normalizeSearch(value: string): string {
+    return value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('fr');
+  }
+
   const selected = $derived(clients.find((c) => c.id === selectedId) ?? null);
+  const visibleProjects = $derived.by(() => (selected?.projets ?? [])
+    .filter(p => !projectStatus || p.statut === projectStatus)
+    .sort((a, b) => b.date.localeCompare(a.date)));
 
   // Auto-select: prefer initialClientId if provided, otherwise first client
   $effect(() => {
@@ -114,6 +123,7 @@
   // ── Actions projet ───────────────────────────────────────
   function ajouterProjet() {
     if (!selectedId) return;
+    projectStatus = '';
     clientsStore.addProjet(selectedId, {
       date: new Date().toISOString().slice(0, 10),
       sujet: "Nouveau projet",
@@ -124,7 +134,10 @@
 
   function supprimerProjet(projetId: string) {
     if (!selectedId) return;
+    const project = selected?.projets.find(p => p.id === projetId);
+    if (!confirm(`Supprimer le projet « ${project?.sujet ?? 'Projet'} » ?`)) return;
     clientsStore.removeProjet(selectedId, projetId);
+    onShowToast('Projet supprimé', 'info');
   }
 
   function updProjet(projetId: string, partial: Partial<Omit<Projet, 'id'>>) {
@@ -225,7 +238,9 @@
           <Search size={11} class="absolute left-2 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none" />
           <input
             bind:value={search}
-            placeholder="Rechercher..."
+            aria-label="Rechercher un client ou un projet"
+            placeholder="Client, projet, pays…"
+            onkeydown={(e) => { if (e.key === 'Enter' && filtered[0]) selectedId = filtered[0].id; }}
             class="w-full pl-6 pr-2 py-1.5 text-xs bg-[var(--color-card)] border border-[var(--color-border)]
                    rounded-lg text-[var(--color-text)] placeholder:text-[var(--color-muted)]
                    focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)] focus:border-[var(--color-primary)]
@@ -429,6 +444,18 @@
               <h2 class="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-muted)]">
                 Projets ({selected.projets.length})
               </h2>
+              {#if selected.projets.length > 0}
+                <select
+                  aria-label="Filtrer les projets par statut"
+                  bind:value={projectStatus}
+                  class="field text-xs"
+                >
+                  <option value="">Tous les statuts</option>
+                  {#each STATUTS as s (s.value)}
+                    <option value={s.value}>{s.label}</option>
+                  {/each}
+                </select>
+              {/if}
               <button
                 onclick={ajouterProjet}
                 class="flex items-center gap-1 text-xs font-medium text-[var(--color-primary)] hover:underline transition-colors"
@@ -445,12 +472,13 @@
               </div>
             {:else}
               <div class="flex flex-col gap-2">
-                {#each selected.projets as p (p.id)}
+                {#each visibleProjects as p (p.id)}
                   <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl
-                              px-4 py-3 flex items-center gap-3 group/proj">
+                              px-4 py-3 flex flex-wrap items-center gap-3 group/proj">
                     <!-- Date -->
                     <input
                       type="date"
+                      aria-label="Date du projet"
                       value={p.date}
                       onchange={(e) => updProjet(p.id, { date: e.currentTarget.value })}
                       class="field text-xs shrink-0 max-w-[11rem]"
@@ -458,6 +486,7 @@
                     <!-- Sujet -->
                     <input
                       type="text"
+                      aria-label="Sujet du projet"
                       value={p.sujet}
                       onblur={(e) => updProjet(p.id, { sujet: e.currentTarget.value.trim() || "Projet" })}
                       onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
@@ -466,6 +495,7 @@
                     />
                     <!-- Statut -->
                     <select
+                      aria-label="Statut du projet"
                       value={p.statut}
                       onchange={(e) => updProjet(p.id, { statut: e.currentTarget.value as StatutProjet })}
                       class="shrink-0 text-xs font-semibold px-2.5 py-0.5 rounded-full border cursor-pointer
@@ -478,6 +508,7 @@
                     </select>
                     <!-- Liaison liste de prix -->
                     <select
+                      aria-label="Liste de prix associée"
                       value={p.liste_id ?? ""}
                       onchange={(e) => updProjet(p.id, { liste_id: e.currentTarget.value || null })}
                       class="field text-xs w-36 shrink-0 text-[var(--color-muted)]"
@@ -488,13 +519,13 @@
                         <option value={l.id}>{l.titre}</option>
                       {/each}
                     </select>
-                    {#if p.liste_id}
+                    {#if p.liste_id && listes.some(l => l.id === p.liste_id)}
                       <button
                         onclick={() => onNavigate?.("listes", { listeId: p.liste_id! })}
                         class="shrink-0 text-[var(--color-primary)] hover:text-[var(--color-primary-hover)] transition-colors"
                         title="Ouvrir la liste dans Listes de prix"
                       >
-                        <ExternalLink size={13} />
+                        <ExternalLink size={13} /> Ouvrir la liste
                       </button>
                     {/if}
                     <!-- Supprimer -->
@@ -507,6 +538,8 @@
                       <Trash2 size={13} />
                     </button>
                   </div>
+                {:else}
+                  <p class="text-xs text-[var(--color-muted)]">Aucun projet pour ce statut.</p>
                 {/each}
               </div>
             {/if}

@@ -35,6 +35,32 @@ function makeProduit(overrides: Partial<Produit>): Produit {
 // ── Tests ───────────────────────────────────────────────────────────────────
 
 describe('computeLandedCost', () => {
+  it('exclut les quantités nulles ou non finies', () => {
+    const result = computeLandedCost([
+      makeProduit({ id: 'zero', qte_carton: 0 }),
+      makeProduit({ id: 'invalid', qte_carton: Infinity }),
+    ], freight, taux);
+    expect(result.lines).toHaveLength(0);
+    expect(result.skipped).toHaveLength(2);
+  });
+  it('ajoute les droits antidumping par produit sur la valeur débarquée', () => {
+    const produits = [makeProduit({ id: 'p1', hs_code: '9403' }), makeProduit({ id: 'p2' })];
+    const base = computeLandedCost(produits, freight, taux);
+    const result = computeLandedCost(produits, freight, taux, {}, { p1: 25 });
+    const line = result.lines[0];
+    expect(line.antidumping_taux).toBe(25);
+    expect(line.antidumping_eur).toBeCloseTo(line.cout_debarque_eur * 0.25, 2);
+    expect(result.lines[1].antidumping_eur).toBe(0);
+    expect(result.antidumping_total_eur).toBe(line.antidumping_eur);
+    expect(result.total_final_eur).toBeCloseTo(base.total_final_eur + line.antidumping_eur, 2);
+    expect(line.cout_total_par_carton).toBeCloseTo(line.cout_total_eur / 10, 2);
+  });
+
+  it('ignore les taux antidumping négatifs et non finis', () => {
+    const produits = [makeProduit({ id: 'p1' }), makeProduit({ id: 'p2' })];
+    const result = computeLandedCost(produits, freight, taux, {}, { p1: -1, p2: Infinity });
+    expect(result.antidumping_total_eur).toBe(0);
+  });
   it('calcul de base avec 2 produits CNY', () => {
     const produits = [
       makeProduit({ id: 'p1', cbm_carton: 1.0, qte_carton: 10, pa_devise: 10, devise: 'CNY' }),

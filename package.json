@@ -1,10 +1,13 @@
 {
   "name": "pcli",
-  "version": "0.1.1",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --configLoader native",
+    "dev:agents": "node scripts/qa/dev.mjs",
+    "agents:check": "node scripts/qa/orchestrator.mjs --once",
+    "agents:watch": "node scripts/qa/orchestrator.mjs --watch",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",

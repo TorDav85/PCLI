@@ -32,6 +32,18 @@
     pol.length === 5 && pod.length === 5 && pol !== pod && departureDate.length === 10
   );
 
+  // Une estimation reste liée aux paramètres qui l'ont produite.
+  $effect(() => {
+    void [pol, pod, containerType, departureDate];
+    result = null;
+    error = null;
+  });
+
+  function useRoute(route: { pol: string; pod: string }) {
+    pol = route.pol;
+    pod = route.pod;
+  }
+
   function swapPorts() {
     const tmp = pol;
     pol = pod;
@@ -157,8 +169,23 @@
     {#if tab === 'aerien'}
       <ChargeableWeight fixedMode="air" />
     {:else if tab === 'routier'}
-      <ChargeableWeight fixedMode="sea" />
+      <ChargeableWeight fixedMode="road" />
     {:else}
+
+      <section class="rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] p-4">
+        <h2 class="text-sm font-semibold text-[var(--color-text)]">Trajets fréquents</h2>
+        <p class="mt-1 text-xs text-[var(--color-muted)]">Choisissez une route pour préremplir les ports.</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          {#each REFERENCE_ROUTES.slice(0, 4) as route}
+            <button type="button" onclick={() => useRoute(route)} aria-pressed={pol === route.pol && pod === route.pod}
+              class="rounded-lg border px-3 py-1.5 text-xs transition-colors {pol === route.pol && pod === route.pod
+                ? 'border-[var(--color-primary)] text-[var(--color-primary)]'
+                : 'border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}">
+              {route.label}
+            </button>
+          {/each}
+        </div>
+      </section>
 
       <!-- Top row: Form + Result -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -340,7 +367,7 @@
           <h2 class="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-muted)]">
             Références marché — grandes routes {departureDate ? `(${new Date(departureDate + 'T00:00:00').toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })})` : ''}
           </h2>
-          <span class="text-[10px] text-[var(--color-muted)] italic">snapshot · USD</span>
+          <span class="text-[10px] text-[var(--color-muted)]">Simulation · USD</span>
         </div>
 
         <div class="overflow-x-auto">
@@ -398,7 +425,7 @@
           </table>
         </div>
         <p class="text-[10px] text-[var(--color-muted)] mt-3 italic">
-          Estimations indicatives basées sur les fourchettes de marché. Contactez un freight forwarder pour un tarif ferme.
+          Simulation indicative à partir de barèmes internes. Demandez un devis au transitaire pour un tarif ferme.
         </p>
       </div>
 

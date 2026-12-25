@@ -27,6 +27,7 @@
   // ── Override taux douane ───────────────────────────────────────────────────
   /** Taux de droit manuel par produit id (%). Override le taux MFN du code HS. */
   let tauxOverrides  = $state<Record<string, number>>({});
+  let antidumpingTaux = $state<Record<string, number>>({});
   /** Dernier freight calculé — permet de recomputer quand les overrides changent. */
   let lastFreight    = $state<EstimateResponse | null>(null);
 
@@ -44,6 +45,7 @@
     pvCible = null;
     margeCible = null;
     tauxOverrides = {};
+    antidumpingTaux = {};
     lastFreight = null;
   });
 
@@ -89,6 +91,7 @@
     const freight = estimateFreight({ pol, pod, container_type: containerType, departure_date: departureDate });
     lastFreight   = freight;
     tauxOverrides = {}; // reset overrides à chaque nouveau calcul
+    antidumpingTaux = {};
     result        = computeLandedCost(liste.produits, freight, taux, {});
   }
 
@@ -101,7 +104,15 @@
       tauxOverrides = rest;
     }
     if (lastFreight) {
-      result = computeLandedCost(liste.produits, lastFreight, taux, tauxOverrides);
+      result = computeLandedCost(liste.produits, lastFreight, taux, tauxOverrides, antidumpingTaux);
+    }
+  }
+
+  function setAntidumping(produitId: string, value: string) {
+    const tauxAdditionnel = Number(value.replace(',', '.'));
+    antidumpingTaux = { ...antidumpingTaux, [produitId]: Number.isFinite(tauxAdditionnel) && tauxAdditionnel > 0 ? tauxAdditionnel : 0 };
+    if (lastFreight) {
+      result = computeLandedCost(liste.produits, lastFreight, taux, tauxOverrides, antidumpingTaux);
     }
   }
 
@@ -127,7 +138,7 @@
   <div class="px-6 py-4 border-b border-[var(--color-border)]">
     <h3 class="text-sm font-semibold text-[var(--color-text)]">Coût débarqué</h3>
     <p class="text-xs text-[var(--color-muted)] mt-0.5">
-      Répartition du fret au prorata du CBM + droits de douane EU par code HS
+      Répartition du fret au prorata du CBM, droits de douane et antidumping manuel par produit
     </p>
   </div>
 
@@ -209,12 +220,12 @@
         <p class="text-[9px] text-[var(--color-muted)]">${result.freight_usd.toLocaleString('fr-FR')}</p>
       </div>
       <div class="bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg px-3 py-3">
-        <p class="text-[9px] text-[var(--color-muted2)] uppercase tracking-wide">Droits douane</p>
+        <p class="text-[9px] text-[var(--color-muted2)] uppercase tracking-wide">Droits et antidumping</p>
         <p class="text-base font-bold mt-0.5"
            style="color: {result.has_droits ? 'var(--color-danger)' : 'var(--color-muted)'}">
-          €{fmt(result.droits_total_eur)}
+          €{fmt(result.droits_total_eur + result.antidumping_total_eur)}
         </p>
-        {#if !result.has_droits}
+        {#if !result.has_droits && result.antidumping_total_eur === 0}
           <p class="text-[9px]" style="color: var(--color-muted)">Ajoutez codes HS</p>
         {/if}
       </div>
@@ -246,6 +257,7 @@
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">CBM</th>
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">Fret</th>
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">HS / Droits</th>
+              <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">Antidumping</th>
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">Coût total</th>
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">/CTN</th>
               <th class="text-right px-3 py-2 font-medium text-[var(--color-muted2)] uppercase tracking-wide">% Fret</th>
@@ -302,6 +314,20 @@
                     </div>
                   {/each}
                 </td>
+                <td class="px-3 py-2 text-right">
+                  <div class="flex flex-col items-end gap-0.5">
+                    <div class="flex items-center gap-1">
+                      <input type="number" min="0" step="0.1" value={line.antidumping_taux}
+                        aria-label="Taux antidumping pour {line.produit.ref}"
+                        onchange={(e) => setAntidumping(line.produit.id, (e.target as HTMLInputElement).value)}
+                        class="w-16 px-1.5 py-0.5 text-[11px] font-mono text-right rounded border border-[var(--color-border)] bg-[var(--color-card)] text-[var(--color-text)]" />
+                      <span class="text-[10px] text-[var(--color-muted)]">%</span>
+                    </div>
+                    {#if line.antidumping_eur > 0}
+                      <span class="font-mono text-[10px]" style="color: var(--color-danger)">€{fmt(line.antidumping_eur)}</span>
+                    {/if}
+                  </div>
+                </td>
                 <td class="px-3 py-2 text-right font-mono font-semibold" style="color: var(--color-primary)">
                   €{fmt(line.cout_total_eur)}
                 </td>
@@ -330,6 +356,9 @@
               </td>
               <td class="px-3 py-2 text-right font-mono text-xs" style="color: var(--color-danger)">
                 {#if result.has_droits}€{fmt(result.droits_total_eur)}{:else}—{/if}
+              </td>
+              <td class="px-3 py-2 text-right font-mono text-xs" style="color: var(--color-danger)">
+                €{fmt(result.antidumping_total_eur)}
               </td>
               <td class="px-3 py-2 text-right font-mono font-bold" style="color: var(--color-primary)">
                 €{fmt(result.total_final_eur)}

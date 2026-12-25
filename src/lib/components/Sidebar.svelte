@@ -1,151 +1,91 @@
 <script lang="ts">
-  import {
-    LayoutDashboard,
-    List,
-    Users,
-    Box,
-    TrendingUp,
-    Ship,
-    Factory,
-    Settings,
-  } from "lucide-svelte";
-
-  type RouteId = "dashboard" | "listes" | "clients" | "fournisseurs" | "visualisation" | "indices" | "fret";
-
-  interface NavItem {
-    id: RouteId;
-    label: string;
-    icon: typeof LayoutDashboard;
-    group?: string;
-  }
+  import { onMount } from 'svelte';
+  import { LayoutDashboard, Library, List, Users, Box, TrendingUp, Ship, Factory, Settings,
+    PanelLeftClose, PanelLeftOpen, Search } from 'lucide-svelte';
+  import type { RouteId } from '../navigation';
 
   interface Props {
     activeRoute: RouteId;
     onNavigate: (route: RouteId) => void;
     onSettings: () => void;
+    onQuickAccess: () => void;
   }
+  let { activeRoute, onNavigate, onSettings, onQuickAccess }: Props = $props();
+  let expanded = $state(true);
+  const sections = [
+    { label: 'Gestion', items: [
+      { id: 'dashboard', label: 'Vue d’ensemble', icon: LayoutDashboard },
+      { id: 'catalogue', label: 'Catalogue', icon: Library },
+      { id: 'listes', label: 'Listes de prix', icon: List },
+      { id: 'clients', label: 'Clients', icon: Users },
+      { id: 'fournisseurs', label: 'Fournisseurs', icon: Factory },
+    ] },
+    { label: 'Outils', items: [
+      { id: 'visualisation', label: 'Visualisation 3D', icon: Box },
+      { id: 'fret', label: 'Fret', icon: Ship },
+      { id: 'indices', label: 'Indices', icon: TrendingUp },
+    ] },
+  ] satisfies { label: string; items: { id: RouteId; label: string; icon: typeof LayoutDashboard }[] }[];
 
-  let { activeRoute, onNavigate, onSettings }: Props = $props();
-
-  let expanded = $state(false);
-
-  const navItems: NavItem[] = [
-    { id: "dashboard",     label: "Dashboard",        icon: LayoutDashboard, group: "main" },
-    { id: "listes",        label: "Listes de prix",   icon: List,            group: "main" },
-    { id: "clients",       label: "Clients",          icon: Users,           group: "main" },
-    { id: "fournisseurs",  label: "Fournisseurs",     icon: Factory,         group: "main" },
-    { id: "visualisation", label: "Visualisation 3D", icon: Box,             group: "tools" },
-    { id: "fret",          label: "Fret",             icon: Ship,            group: "tools" },
-    { id: "indices",       label: "Indices",           icon: TrendingUp,      group: "tools" },
-  ];
-
-  const mainItems = navItems.filter(i => i.group === "main");
-  const toolItems = navItems.filter(i => i.group === "tools");
+  onMount(() => {
+    try {
+      const saved = localStorage.getItem('pcli-sidebar-expanded');
+      expanded = saved === null ? window.innerWidth >= 900 : saved === 'true';
+    } catch { expanded = window.innerWidth >= 900; }
+  });
+  function toggle() {
+    expanded = !expanded;
+    try { localStorage.setItem('pcli-sidebar-expanded', String(expanded)); } catch { /* Préférence facultative. */ }
+  }
 </script>
 
-<nav
-  class="flex flex-col shrink-0 bg-[var(--color-surface)] border-r border-[var(--color-border)]
-         h-screen sticky top-0 overflow-hidden transition-[width] duration-200
-         {expanded ? 'w-48' : 'w-14'}"
-  onmouseenter={() => expanded = true}
-  onmouseleave={() => expanded = false}
-  aria-label="Navigation principale"
->
-  <!-- Logo -->
-  <div
-    class="h-14 flex items-center border-b border-[var(--color-border)] shrink-0
-           {expanded ? 'justify-start px-3 gap-3' : 'justify-center px-0'}"
-  >
-    <div
-      class="w-8 h-8 rounded-lg bg-[var(--color-primary)] flex items-center justify-center
-             text-white text-xs font-bold select-none shrink-0"
-      aria-hidden="true"
-    >
-      PC
-    </div>
-    <span
-      class="text-sm font-bold text-[var(--color-text)] whitespace-nowrap overflow-hidden
-             transition-opacity duration-150
-             {expanded ? 'opacity-100 w-auto' : 'opacity-0 w-0'}"
-    >
-      PCLI
-    </span>
-  </div>
-
-  <!-- Main nav items -->
-  <div class="flex flex-col gap-0.5 p-2 flex-1">
-    {#each mainItems as item (item.id)}
-      {@const isActive = activeRoute === item.id}
-      <button
-        onclick={() => onNavigate(item.id)}
-        class="w-full flex items-center rounded-lg transition-all
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]
-               {expanded ? 'justify-start gap-3 px-2.5 py-2' : 'justify-center p-2.5'}
-               {isActive
-          ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] border-l-[3px] border-l-[var(--color-primary)]'
-          : 'text-[var(--color-muted)] hover:bg-[var(--color-card)] hover:text-[var(--color-text)] border-l-[3px] border-l-transparent'}"
-        aria-label={item.label}
-        aria-current={isActive ? "page" : undefined}
-        title={!expanded ? item.label : undefined}
-      >
-        <item.icon size={18} class="shrink-0" />
-        <span
-          class="text-sm whitespace-nowrap overflow-hidden transition-opacity duration-150
-                 {isActive ? 'font-semibold' : ''}
-                 {expanded ? 'opacity-100 w-auto' : 'opacity-0 w-0'}"
-        >{item.label}</span>
-      </button>
-    {/each}
-
-    <!-- Section separator -->
-    <div class="my-1.5 mx-2 border-t border-[var(--color-border)]/50"></div>
-
-    <!-- Tool items -->
+<nav aria-label="Navigation principale"
+  class="sticky top-0 flex h-screen shrink-0 flex-col overflow-hidden border-r border-[var(--color-border)] bg-[var(--color-surface)] transition-[width] duration-200"
+  class:w-52={expanded} class:w-14={!expanded}>
+  <div class="flex h-14 shrink-0 items-center gap-2 border-b border-[var(--color-border)] px-3" class:justify-center={!expanded}>
+    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-primary)] text-xs font-bold text-white" aria-hidden="true">PC</span>
+    {#if expanded}<span class="flex-1 text-sm font-bold text-[var(--color-text)]">PCLI</span>{/if}
     {#if expanded}
-      <p class="text-[9px] uppercase tracking-widest text-[var(--color-muted)] px-3 mb-0.5">Outils</p>
+      <button onclick={toggle} class="rounded p-1 text-[var(--color-muted)] hover:bg-[var(--color-card)]" aria-label="Réduire le menu" title="Réduire le menu"><PanelLeftClose size={16} /></button>
     {/if}
-    {#each toolItems as item (item.id)}
-      {@const isActive = activeRoute === item.id}
-      <button
-        onclick={() => onNavigate(item.id)}
-        class="w-full flex items-center rounded-lg transition-all
-               focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]
-               {expanded ? 'justify-start gap-3 px-2.5 py-2' : 'justify-center p-2.5'}
-               {isActive
-          ? 'bg-[var(--color-primary)]/10 text-[var(--color-primary)] border-l-[3px] border-l-[var(--color-primary)]'
-          : 'text-[var(--color-muted)] hover:bg-[var(--color-card)] hover:text-[var(--color-text)] border-l-[3px] border-l-transparent'}"
-        aria-label={item.label}
-        aria-current={isActive ? "page" : undefined}
-        title={!expanded ? item.label : undefined}
-      >
-        <item.icon size={18} class="shrink-0" />
-        <span
-          class="text-sm whitespace-nowrap overflow-hidden transition-opacity duration-150
-                 {isActive ? 'font-semibold' : ''}
-                 {expanded ? 'opacity-100 w-auto' : 'opacity-0 w-0'}"
-        >{item.label}</span>
-      </button>
+  </div>
+  {#if !expanded}
+    <button onclick={toggle} class="mx-auto mt-2 rounded p-2 text-[var(--color-muted)] hover:bg-[var(--color-card)]" aria-label="Développer le menu" title="Développer le menu"><PanelLeftOpen size={17} /></button>
+  {/if}
+  <div class="px-2 pt-2">
+    <button onclick={onQuickAccess} aria-label="Accès rapide, Ctrl K" title="Accès rapide · Ctrl K"
+      class="flex w-full items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card)] py-2 text-[var(--color-muted)]"
+      class:justify-center={!expanded} class:gap-2={expanded} class:px-2={expanded}>
+      <Search size={16} class="shrink-0" />
+      {#if expanded}<span class="flex-1 text-left text-xs">Recherche rapide</span><kbd class="text-[10px]">Ctrl K</kbd>{/if}
+    </button>
+  </div>
+  <div class="flex-1 overflow-y-auto p-2">
+    {#each sections as section}
+      <div class="mb-3">
+        {#if expanded}<p class="px-2 py-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">{section.label}</p>{/if}
+        <div class="space-y-1">
+          {#each section.items as item (item.id)}
+            <button onclick={() => onNavigate(item.id)} aria-label={item.label} aria-current={activeRoute === item.id ? 'page' : undefined}
+              title={expanded ? undefined : item.label}
+              class="flex w-full items-center rounded-lg border-l-2 py-2.5 transition-colors"
+              class:justify-center={!expanded} class:gap-3={expanded} class:px-2={expanded}
+              style:background={activeRoute === item.id ? 'var(--color-card)' : 'transparent'}
+              style:color={activeRoute === item.id ? 'var(--color-primary)' : 'var(--color-muted)'}
+              style:border-color={activeRoute === item.id ? 'var(--color-primary)' : 'transparent'}>
+              <item.icon size={18} class="shrink-0" />
+              {#if expanded}<span class="whitespace-nowrap text-sm" class:font-semibold={activeRoute === item.id}>{item.label}</span>{/if}
+            </button>
+          {/each}
+        </div>
+      </div>
     {/each}
   </div>
-
-  <!-- Settings -->
-  <div class="p-2 border-t border-[var(--color-border)] shrink-0">
-    <button
-      onclick={onSettings}
-      class="w-full flex items-center rounded-lg
-             text-[var(--color-muted)] hover:bg-[var(--color-card)] hover:text-[var(--color-text)]
-             transition-colors focus-visible:outline-none focus-visible:ring-2
-             focus-visible:ring-[var(--color-primary)]
-             {expanded ? 'justify-start gap-3 px-2.5 py-2' : 'justify-center p-2.5'}"
-      aria-label="Paramètres"
-      title={!expanded ? "Paramètres" : undefined}
-    >
-      <Settings size={18} class="shrink-0" />
-      <span
-        class="text-sm whitespace-nowrap overflow-hidden
-               transition-opacity duration-150
-               {expanded ? 'opacity-100 w-auto' : 'opacity-0 w-0'}"
-      >Paramètres</span>
+  <div class="border-t border-[var(--color-border)] p-2">
+    <button onclick={onSettings} aria-label="Paramètres" title={expanded ? undefined : 'Paramètres'}
+      class="flex w-full items-center rounded-lg py-2.5 text-[var(--color-muted)] hover:bg-[var(--color-card)]"
+      class:justify-center={!expanded} class:gap-3={expanded} class:px-2={expanded}>
+      <Settings size={18} class="shrink-0" />{#if expanded}<span class="text-sm">Paramètres</span>{/if}
     </button>
   </div>
 </nav>

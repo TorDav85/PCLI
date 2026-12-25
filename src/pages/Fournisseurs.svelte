@@ -18,6 +18,7 @@
     PAYS_OPTIONS, INCOTERMS_OPTIONS, CONDITIONS_OPTIONS,
   } from '$lib/stores/fournisseurs.store';
   import { produitsStore } from '$lib/stores/produits.store';
+  import { filtrerFournisseurs } from '$lib/services/fournisseurs-filtre';
 
   interface Props {
     onShowToast: (msg: string, type: 'success' | 'error' | 'info' | 'warning') => void;
@@ -98,31 +99,10 @@
   const fournisseurs = $derived($fournisseursStore);
   const listes       = $derived($produitsStore);
 
-  const filtered = $derived.by(() => {
-    let list = fournisseurs;
-    const q = search.trim().toLowerCase();
-    if (q) {
-      list = list.filter(f =>
-        f.nom.toLowerCase().includes(q) ||
-        f.ref.toLowerCase().includes(q) ||
-        f.ville.toLowerCase().includes(q) ||
-        f.specialite.toLowerCase().includes(q) ||
-        f.contacts.some(c => c.nom.toLowerCase().includes(q))
-      );
-    }
-    if (filterPays) list = list.filter(f => f.pays === filterPays);
-    if (filterCategorie) {
-      list = list.filter(f => f.categorie === filterCategorie);
-    } else if (filterTheme && THEMES[filterTheme]) {
-      const cats = THEMES[filterTheme];
-      list = list.filter(f => cats.includes(f.categorie));
-    }
-    if (filterNote > 0) list = list.filter(f => (f.note ?? 0) >= filterNote);
-    if (sortBy === 'nom')  list = [...list].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
-    else if (sortBy === 'note') list = [...list].sort((a, b) => (b.note ?? 0) - (a.note ?? 0));
-    else list = [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-    return list;
-  });
+  const filtered = $derived.by(() => filtrerFournisseurs(fournisseurs, {
+    recherche: search, pays: filterPays, categorie: filterCategorie,
+    categoriesTheme: filterTheme ? THEMES[filterTheme] : undefined, noteMin: filterNote, tri: sortBy,
+  }));
 
   const totalPages  = $derived(Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)));
   const pageItems   = $derived(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
@@ -404,7 +384,7 @@
   <!-- ── BARRE SUPÉRIEURE ──────────────────────────────────────────────────── -->
   <header class="shrink-0 flex flex-col border-b border-[var(--color-border)] bg-[var(--color-surface)]">
     <!-- Row 1: Title + actions -->
-    <div class="h-14 flex items-center justify-between px-6">
+    <div class="min-h-14 flex flex-wrap items-center justify-between gap-2 px-4 py-2 lg:px-6">
       <div class="flex items-center gap-3">
         <div class="w-1 h-7 rounded-full bg-[var(--color-primary)]"></div>
         <h1 class="text-lg font-bold text-[var(--color-text)]">Fournisseurs</h1>
@@ -413,7 +393,7 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <!-- Export CSV -->
         <button
           onclick={handleExportCsv}
@@ -450,7 +430,7 @@
                  border border-[var(--color-border)] text-[var(--color-muted)]
                  hover:text-[var(--color-text)] hover:border-[var(--color-primary)]/50 transition-colors"
         >
-          <Upload size={13} /> Import CSV
+          <Upload size={13} /> Importer CSV
         </button>
 
         <!-- Nouveau fournisseur -->
@@ -465,13 +445,14 @@
     </div>
 
     <!-- Row 2: Filters bar -->
-    <div class="flex items-center gap-2 px-6 py-2 bg-[var(--color-bg)]/50">
+    <div class="flex flex-wrap items-center gap-2 px-4 py-2 bg-[var(--color-bg)]/50 lg:px-6">
       <!-- Recherche -->
       <div class="relative flex-1 max-w-64">
         <Search size={13} class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none" />
         <input
           type="text"
           bind:value={search}
+          aria-label="Rechercher un fournisseur"
           placeholder="Nom, ref, ville, spécialité..."
           class="w-full pl-8 pr-3 py-1.5 text-xs bg-[var(--color-card)] border border-[var(--color-border)]
                  rounded-lg text-[var(--color-text)] focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]
